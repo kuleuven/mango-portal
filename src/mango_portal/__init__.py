@@ -73,35 +73,41 @@ def get_app(
     except Exception as e:
         app.logger.warning(f"Failed to load application config: {e}")
 
-    # initialize kernel modules
-    for kernel_module in app.config.get("MANGO_PORTAL_KERNEL", []):
-        try:
-            kernel_module = importlib.import_module(kernel_module)
-            if hasattr(kernel_module, "init_app"):
-                kernel_module.init_app(app)
-                app.logger.info(f"Initialized kernel module {kernel_module.__name__}")
-            else:
-                app.logger.warning(
-                    f"Kernel module {kernel_module.__name__} does not have an init_app function"
-                )
-        except Exception as e:
-            app.logger.error(f"Failed to initialize kernel module {kernel_module}: {e}")
+    
+    def init_mango_module(app: Flask, mango_module_config: str | dict):
+        """Initialize a mango module with the given app and configuration.
 
-    # Initialize plugins
-    for plugin_module in app.config.get("MANGO_PORTAL_PLUGINS", []):
-        # try:
-        plugin_module = importlib.import_module(plugin_module)
-        if hasattr(plugin_module, "init_app"):
-            plugin_module.init_app(app)
-            app.logger.info(f"Initialized plugin module {plugin_module.__name__}")
+        Args:
+            app (Flask): The Flask application instance.
+            mango_module_config (str | dict): The configuration for the mango module.
+                If a string, it is the module name.
+                If a dict, it should have the module name as the key and an optional
+                "init_parameters" dict for initialization parameters.
+        """
+        mango_module_init_parameters = {}
+        if isinstance(mango_module_config, str):
+            mango_module_name = mango_module_config
+        elif isinstance(mango_module_config, dict):
+            mango_module_name, mango_module_config_parameters = next(iter(mango_module_config.items()))
+            mango_module_init_parameters = mango_module_config_parameters.get("init_parameters", {})
+        else:
+            raise TypeError("Invalid mango_module_config type")
+
+        mango_module = importlib.import_module(mango_module_name)
+        if hasattr(mango_module, "init_app"):
+            mango_module.init_app(app, **mango_module_init_parameters)
+            app.logger.info(f"Initialized mango module {mango_module.__name__}")
         else:
             app.logger.warning(
-                f"Plugin module {plugin_module.__name__} does not have an init_app function"
+                f"Startup: mango module {mango_module.__name__} does not have an init_app() function"
             )
-        # except Exception as e:
-        #     app.logger.error(f"Failed to initialize plugin module {plugin_module}: {e}")
+    # initialize (required) kernel modules
+    for kernel_module in app.config.get("MANGO_PORTAL_KERNEL", []):
+        init_mango_module(app, kernel_module)
 
-    # global dict holding the irods sessions per user, identified either by their flask session id or by a magic key 'localdev'
+    # Initialize (optional) plugins
+    for plugin_module in app.config.get("MANGO_PORTAL_PLUGINS", []):
+        init_mango_module(app, plugin_module)
 
     # use a non default session handler only if specified
     if app.config.get("SESSION_TYPE", None):
