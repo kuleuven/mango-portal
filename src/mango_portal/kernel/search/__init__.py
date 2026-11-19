@@ -5,7 +5,7 @@ import logging
 # create a Thread to periodically refresh the realm schemas
 import threading
 import time
-
+from flask import Flask
 from irods.session import iRODSSession
 
 import mango_portal.signals as signals

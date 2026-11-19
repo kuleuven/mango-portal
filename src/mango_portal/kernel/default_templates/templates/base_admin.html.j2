@@ -9,15 +9,10 @@
             rel="stylesheet"/>
       <link rel="shortcut icon"
             href="{{ url_for('static', filename='mango-ico.png') }}"/>
-      <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
       <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
       <script src="{{ url_for('static', filename='js/htmx.min.js') }}"></script>
       <link rel="stylesheet"
             href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.9.1/font/bootstrap-icons.css"/>
-      <link href="{{ url_for('static', filename='dist/index.css') }}"
-            rel="stylesheet"/>
-      {#
-  <link href="{{ url_for('static', filename='css/ipack.css') }}" rel="stylesheet"> #}
       <style>
 <!-- prevent the scrollbar to make page content jump horizonthally -->
 
@@ -99,7 +94,6 @@
   {% endblock container %}
   {% block footer %}
   {% endblock footer %}
-  <script src="{{url_for('static', filename='dist/index.js')}}"></script>
   <script src="{{url_for('static', filename='js/form-validation.js')}}"></script>
   {% block javascript %}
     <script>
