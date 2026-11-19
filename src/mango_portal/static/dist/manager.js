@@ -69,12 +69,13 @@ tab_prefixes = {
 };
 const designer = new Designer();
 
-let library_request
-fetch("/metadata-schema/library").then((response) => {
-  return response.json();
-}).then((data) => {
-  library_request = new LibraryRequest(data);
-})
+const library_request = fetch("/metadata-schema/library")
+  .then((response) => response.json())
+  .then((data) => new LibraryRequest(data))
+  .catch((error) => {
+    console.error("Failed to load the schema library.", error);
+    return null;
+  });
 
 
 const json_input = new JsonInput();
