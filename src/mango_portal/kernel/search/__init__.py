@@ -14,6 +14,7 @@ from ..metadata_schema.base import SchemaManager, get_schema_manager
 from mango_portal.lib.util import flatten_schema
 from mango_lib.irods.auth import get_zone_operator_session
 
+logger = logging.getLogger(__name__)
 
 class SchemaInfo:
     """utility class for using metadata schemas in the search module"""
@@ -154,18 +155,12 @@ def queue_realm_schemas_updates_upon_login(sender, **parameters):
     # logging.info(f"Added to schema realm queue for {zone}: {realm_names_to_check}")
 
 
-# wire it into the user session creation signal
-signals.session_pool_user_session_created.connect(
-    queue_realm_schemas_updates_upon_login
-)
-
-
 def realm_schemas_updater():
     """
     Continuously processes the realm_schemas_queue to update realm schemas for specified zones and realms,
     handling errors and retrying updates as needed.
     """
-    logging.info("Realm schemas updater thread started")
+    logger.info("Realm schemas updater thread started")
     while True:
         try:
             if realm_schemas_queue:
@@ -178,29 +173,27 @@ def realm_schemas_updater():
                         update_realm_schemas(
                             get_zone_operator_session(zone), realm_name, refresh=True
                         )
-                        # logging.info(
-                        #     f"Finished updating realm schemas for realm {realm_name} in zone {zone} in {time.time() - start:.2f} seconds"
-                        # )
+                       
                     except Exception as e:
-                        logging.error(
+                        logger.error(
                             f"Failed to update realm schemas for realm {realm_name} in zone {zone}: {e}",
                             exc_info=True,
                         )
                         # Re-queue for retry if transient error, up to MAX_SCHEMA_UPDATE_RETRIES
                         if retry_count + 1 < MAX_SCHEMA_UPDATE_RETRIES:
-                            logging.info(
+                            logger.info(
                                 f"Retrying update for realm {realm_name} in zone {zone} (attempt {retry_count + 2}/{MAX_SCHEMA_UPDATE_RETRIES})"
                             )
                             realm_schemas_queue.append(
                                 (zone, [realm_name], retry_count + 1)
                             )
                         else:
-                            logging.error(
+                            logger.error(
                                 f"Giving up updating realm schemas for realm {realm_name} in zone {zone} after {MAX_SCHEMA_UPDATE_RETRIES} attempts"
                             )
 
         except Exception as e:
-            logging.error(
+            logger.error(
                 f"Unexpected error in realm_schemas_updater loop: {e}", exc_info=True
             )
 
@@ -213,9 +206,6 @@ def realm_schemas_updater():
         time.sleep(sleep_time)
 
 
-# Create the thread and start it
-# @todo, use a context manager? see mango ingest
-threading.Thread(target=realm_schemas_updater, daemon=True).start()
 
 
 def init_app(app: Flask):
@@ -227,3 +217,14 @@ def init_app(app: Flask):
     from .admin import basic_search_admin_bp
 
     app.register_blueprint(basic_search_admin_bp)
+
+    if app.config.get("MANGO_POPULATE_SEARCH_REALM_SCHEMA_CACHE", False):
+        logger.info("Initializing realm schemas updater for search kernel.")
+        # wire it into the user session creation signal
+        signals.session_pool_user_session_created.connect(
+            queue_realm_schemas_updates_upon_login
+        )
+        # Create the updater thread and start it
+        threading.Thread(target=realm_schemas_updater, daemon=True).start()
+
+

@@ -76,6 +76,8 @@ MANGO_SCHEMA_MANAGER_CLASS = {
     "class": "iRODSSchemaManager",
 }
 
+MANGO_POPULATE_SEARCH_REALM_SCHEMA_CACHE = os.environ.get("MANGO_POPULATE_SEARCH_REALM_SCHEMA_CACHE", False)
+
 MANGO_ERROR_MESSAGES = {
     "-370000": "You are not allowed to perform this action.",
     "missing_paramenters": "Required parameters are missing",
