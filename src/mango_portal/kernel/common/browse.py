@@ -19,9 +19,21 @@ import flask
 import httpx
 import irods.keywords
 import magic
-from flask import (Blueprint, Response, abort, current_app, flash, g,
-                   make_response, redirect, render_template, request,
-                   send_file, stream_with_context, url_for)
+from flask import (
+    Blueprint,
+    Response,
+    abort,
+    current_app,
+    flash,
+    g,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    stream_with_context,
+    url_for,
+)
 from irods.access import iRODSAccess
 from irods.collection import iRODSCollection
 from irods.data_object import iRODSDataObject
@@ -37,13 +49,19 @@ from PIL import Image
 from mango_portal.csrf import csrf
 import mango_portal.signals as signals
 from mango_portal.lib.util import flatten_schema, generate_breadcrumbs
-from mango_portal.mango_ui import (collection_extra_tabs, collection_view_tabs,
-                                   object_view_tabs, register_module)
+from mango_portal.mango_ui import (
+    collection_extra_tabs,
+    collection_view_tabs,
+    object_view_tabs,
+    register_module,
+)
 
 from ..common.error import flash_error
 from ..metadata_schema.base import get_schema_manager
 from ..metadata_schema.editor import get_metadata_schema_dir
 from ..template_overrides import get_template_override_manager
+
+logger = logging.getLogger(__name__)
 
 browse_bp = Blueprint("browse_bp", __name__, template_folder="templates")
 
@@ -61,16 +79,16 @@ print(f"Registered UI module {UI['title']} with blueprint {UI['blueprint']}")
 
 # rudimentary code to obtain schema realm (project) from url
 
-env_var =  "MANGO_GET_SUB_COLLECTIONS_SIZE"
+env_var = "MANGO_GET_SUB_COLLECTIONS_SIZE"
 module_name, func_name = os.getenv(env_var, ":").split(":")
 if module_name and func_name:
-        content_module = importlib.import_module(module_name)
-        get_subcollections = getattr(content_module, func_name)
+    content_module = importlib.import_module(module_name)
+    get_subcollections = getattr(content_module, func_name)
 else:
+
     def get_subcollections(current_collection: iRODSCollection) -> iRODSCollection:
         return current_collection.subcollections
 
-        
 
 def avu_to_dict(avu):
     d = {"name": avu.name, "value": avu.value}
@@ -128,7 +146,7 @@ def get_realm(item: iRODSCollection | iRODSDataObject) -> str:
     if (len(path_elements) >= 4) and path_elements[2] in ["home", "projects"]:
         realm = path_elements[3]
     else:
-        logging.warn(f"No realm for {item_path}")
+        logger(f"No realm for {item_path}")
     return realm
 
 
@@ -325,7 +343,6 @@ def collection_browse(collection=None):
     except:
         abort(404, "Path not found or not accessible for you")
 
-
     sub_collections = get_subcollections(current_collection)
     data_objects = current_collection.data_objects
 
@@ -336,7 +353,7 @@ def collection_browse(collection=None):
         schema_manager = get_schema_manager(g.irods_session.zone, realm)
     if schema_manager:
         schemas = schema_manager.list_schemas(filters=["published"])
-        logging.info(
+        logger.info(
             f"Schema manager found published schemas: {'|'.join(schemas.keys())}"
         )
 
@@ -401,7 +418,7 @@ def collection_browse(collection=None):
                         f"{current_app.config['MANGO_SCHEMA_PREFIX']}.{schema}.__version__",
                         "",
                     ):
-                        logging.info(
+                        logger.info(
                             f"Found version {version} for schema {schema} in metadata"
                         )
                         schema_dict = json.loads(
@@ -421,14 +438,15 @@ def collection_browse(collection=None):
                             result_dict={},
                         )
                         schema_labels[schema]["title"] = schema_dict["title"]
-                        logging.info(
+
+                        logger.info(
                             f"Flattened schema {schema}: {schema_labels[schema]}"
                         )
                     else:
-                        logging.info(f"No labels found for {schema}")
+                        logger.info(f"No labels found for {schema}")
 
                 except Exception as e:
-                    logging.info(
+                    logger.info(
                         f"Encountered error loading schema {schema} for fetching labels {e}"
                     )
                     pass
@@ -478,7 +496,6 @@ def collection_browse(collection=None):
     # query = Query(g.irods_session, *objects).filter(*filters)
     # metadata_objects = query.execute()
 
-
     # end temp
     view_template = get_template_override_manager(
         g.irods_session.zone
@@ -494,7 +511,6 @@ def collection_browse(collection=None):
         md2dict.convert_metadata_to_dict(current_collection.metadata.items())
     )
     # print(reorganized_dict)
-
 
     return render_template(
         view_template,
@@ -623,7 +639,7 @@ def view_object(data_object_path):
                         result_dict={},
                     )
                     schema_labels[schema]["title"] = schema_dict["title"]
-                logging.info(f"Flattened schema {schema}: {schema_labels[schema]}")
+                logger.info(f"Flattened schema {schema}: {schema_labels[schema]}")
             except:
                 pass
     if group_analysis_unit:
@@ -654,12 +670,7 @@ def view_object(data_object_path):
     )
     # List and set calls is used to get unique named tuples working around the mentioned bug
     permissions = list(
-        set(
-            [
-                PermissionTuple(p.user_name, p.access_name, p.user_zone)
-                for p in permissions
-            ]
-        )
+        {PermissionTuple(p.user_name, p.access_name, p.user_zone) for p in permissions}
     )
 
     acl_users_dict = {user.name: user.type for user in acl_users}
@@ -682,7 +693,9 @@ def view_object(data_object_path):
 
     # end temp
     tika_result = {}
-    tika_storage = f"{current_app.instance_path}/storage/{g.irods_session.zone}/tika_output"
+    tika_storage = (
+        f"{current_app.instance_path}/storage/{g.irods_session.zone}/tika_output"
+    )
     tika_file_path = f"{tika_storage}/{data_object.id}.tika.json"
     ## Take into account tz info in a BC way, this was added in recent iRODS versions
     do_modtime = data_object.modify_time
@@ -705,8 +718,8 @@ def view_object(data_object_path):
     view_template = get_template_override_manager(
         g.irods_session.zone
     ).get_template_for_catalog_item(data_object, "common/object_view.html.j2")
-    logging.info(f"Object view: using template {view_template}")
-    logging.info(f"Realm: {realm}")
+    logger.info(f"Object view: using template {view_template}")
+    logger.info(f"Realm: {realm}")
 
     reorganized_dict = json.dumps(
         md2dict.convert_metadata_to_dict(data_object.metadata.items())
@@ -896,7 +909,7 @@ def delete_data_object():
 @browse_bp.route("/collection/upload/folder/<path:collection>", methods=["POST", "PUT"])
 def test_folder_upload(collection: str):
     collection = unquote(collection)
-    logging.info(f"Request for file upload {collection}")
+    logger.info(f"Request for file upload {collection}")
     if not collection.startswith("/"):
         collection = "/" + collection
     file = request.files.get("uploadFolder")
@@ -932,8 +945,8 @@ def upload_with_stream(collection: str, filename: str, stream):
                 break
             do_handle.write(chunk)
         delta = time.perf_counter() - start
-        logging.info(
-            f"Wrote in total {total_bytes} bytes to irods in {delta} secs or {total_bytes/delta} bytes per second"
+        logger.info(
+            f"Wrote in total {total_bytes} bytes to irods in {delta} secs or {total_bytes / delta} bytes per second"
         )
     return {}
 
@@ -942,17 +955,17 @@ def upload_with_stream(collection: str, filename: str, stream):
 @csrf.exempt
 def collection_upload_stream(collection: str):
     collection = unquote(collection)
-    logging.info(f"Request for file upload {collection}")
+    logger.info(f"Request for file upload {collection}")
 
     if not collection.startswith("/"):
         collection = "/" + collection
 
     if filename := request.headers.get("Filename", None):
-        logging.info(f"Request to upload file {filename}")
+        logger.info(f"Request to upload file {filename}")
 
         return upload_with_stream(collection, filename, request.stream)
     else:
-        logging.info("No file name present")
+        logger.info("No file name present")
         return make_response(flask.jsonify({"message": "missing filename"}), 400)
 
 
@@ -967,10 +980,10 @@ def collection_upload_file():
         TEMP_PATH.mkdir(parents=True, exist_ok=True)
 
     collection = request.form["collection"]
-    print(f"Requested upload file for collection {collection}")
+    logger.info(f"Requested upload file for collection {collection}")
     f = request.files["file"]
     temp_file = tempfile.TemporaryFile(dir=TEMP_PATH)  # tempfile.mktemp(dir=TEMP_PATH)
-    print(f"Temporary file for upload: {temp_file.name}")
+    logger.info(f"Temporary file for upload: {temp_file.name}")
     f.save(temp_file)
 
     g.irods_session.data_objects.put(temp_file_name, collection + "/" + f.filename)
@@ -1048,7 +1061,9 @@ def ask_tika(data_object_path):
     # FETCH FROM CONFIG INSTEAD
     tika_host = current_app.config["TIKA_URL"].rstrip("/")
     tika_url = f"{tika_host}/tika/text"
-    tika_storage = f"{current_app.instance_path}/storage/{g.irods_session.zone}/tika_output"
+    tika_storage = (
+        f"{current_app.instance_path}/storage/{g.irods_session.zone}/tika_output"
+    )
     if not os.path.exists(tika_storage):
         os.makedirs(tika_storage)
     data_object_path = unquote(data_object_path)
@@ -1349,7 +1364,9 @@ def bulk_operation_items():
         return return_error("Missing selection")
     if "action" not in request.form:
         return return_error("Don't know what you want to do!")
-    if (request.form["action"] in ["move", "copy"]) and "destination" not in request.form:
+    if (
+        request.form["action"] in ["move", "copy"]
+    ) and "destination" not in request.form:
         return_error("Destination for move or copy is missing")
 
     irods_session: iRODSSession = g.irods_session
