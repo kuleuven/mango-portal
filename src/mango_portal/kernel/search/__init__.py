@@ -175,7 +175,7 @@ def realm_schemas_updater():
                         )
                        
                     except Exception as e:
-                        logger.error(
+                        logger.exception(
                             f"Failed to update realm schemas for realm {realm_name} in zone {zone}: {e}",
                             exc_info=True,
                         )
@@ -193,7 +193,7 @@ def realm_schemas_updater():
                             )
 
         except Exception as e:
-            logger.error(
+            logger.exception(
                 f"Unexpected error in realm_schemas_updater loop: {e}", exc_info=True
             )
 

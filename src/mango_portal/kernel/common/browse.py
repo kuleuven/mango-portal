@@ -146,7 +146,7 @@ def get_realm(item: iRODSCollection | iRODSDataObject) -> str:
     if (len(path_elements) >= 4) and path_elements[2] in ["home", "projects"]:
         realm = path_elements[3]
     else:
-        logger(f"No realm for {item_path}")
+        logger.info(f"No realm for {item_path}")
     return realm
 
 

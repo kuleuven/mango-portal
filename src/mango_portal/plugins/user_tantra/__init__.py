@@ -9,6 +9,8 @@ from mango_lib.irods.auth import get_zone_operator_session
 # attach the mango_admin group
 # to insert/update name/email from openid session
 
+logger = logging.getLogger(__name__)
+
 def init_app(app: Flask):
     """Initialize the user_tantra plugin."""
     from .realm import user_tantra_realm_bp
@@ -16,9 +18,8 @@ def init_app(app: Flask):
     signals.session_pool_user_session_created.connect(enrich_irods_session_listener)
 
 def enrich_irods_session_listener(sender, **parameters):
-    # logging.info(f"Starting enrichment listener procedure, did nothing yet")
     if irods_session_pool.has_irods_session(parameters["username"]):
-        # logging.info(f"Starting enrichment listener procedure if is true")
+        logger.info(f"Found existing session for user {parameters['username']}, enriching it with mango_portal_admin role and openid metadata if available")
         mango_irods_session = irods_session_pool.get_irods_session(
             parameters["username"]
         )
@@ -30,19 +31,19 @@ def enrich_irods_session_listener(sender, **parameters):
                 mango_irods_session.roles.append("mango_portal_admin")
             else:
                 mango_irods_session.roles = ["mango_portal_admin"]
-            logging.info(f"User has role portal admin")
+            logger.info(f"User has role portal admin")
 
         # Get the current realm if set in the regular session and add it to the irods_session
         if (realm:=session.get("realm", None)) and not hasattr(mango_irods_session, "realm"):
-            setattr(mango_irods_session, "realm", realm) 
+            mango_irods_session.realm = realm 
         
-        zone_operator = get_zone_operator_session(parameters["zone"])
-        user_object = zone_operator.users.get(parameters["username"])
+        # @TODO: move this part out to kuleuven specific plugins
+        # and replace with a configurable list of functions to call receiving the mango_irods_session object
         # see if we can find the user name and email in the irods_session to set as metadata, but only in the case of not impersonating
-        if (
-            getattr(mango_irods_session, "openid_user_name", "").find("impersonating")
-            == -1
-        ):
+        openid_user_name = getattr(mango_irods_session, "openid_user_name", "")
+        if openid_user_name and "impersonating" not in openid_user_name:
+            zone_operator = get_zone_operator_session(parameters["zone"])
+            user_object = zone_operator.users.get(parameters["username"])
             for openid_attr, user_meta in {
                 "openid_user_name": "name",
                 "openid_user_email": "email",
@@ -52,23 +53,23 @@ def enrich_irods_session_listener(sender, **parameters):
                     for avu in user_object.metadata.items():
                         if avu.name == user_meta:
                             user_has_attr = True
-                            logging.info(
+                            logger.info(
                                 f"Existing {user_meta}: {avu.name} = {avu.value}"
                             )
                             break
                     if not user_has_attr:
-                        logging.info(
+                        logger.info(
                             f"Setting extra metadata for user {parameters['username']}: {user_meta} = {getattr(mango_irods_session, openid_attr)}"
                         )
                         user_object.metadata.add(
                             user_meta, getattr(mango_irods_session, openid_attr)
                         )
                 else:
-                    logging.info(f"No openid data found: {openid_attr}")
+                    logger.info(f"No openid data found: {openid_attr}")
 
-            logging.info(f"Enriched user session for {parameters['username']}")
+            logger.info(f"Enriched user session for {parameters['username']}")
     else:
-        logging.info(
+        logger.info(
             f"No session found for user {parameters['username']}, this should not happen"
         )
 
