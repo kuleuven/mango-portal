@@ -1,10 +1,7 @@
 import base64
 import json
-import os
 from pathlib import Path
 
-from mango_portal.cache import cache
-from mango_portal.csrf import csrf
 from flask import (
     Blueprint,
     Response,
@@ -19,6 +16,8 @@ from flask import (
 )
 from irods.session import iRODSSession
 
+from mango_portal.cache import cache
+from mango_portal.csrf import csrf
 from mango_portal.mango_ui import register_module
 
 from .base import get_schema_manager
@@ -39,16 +38,6 @@ UI = {
 }
 
 register_module(**UI)
-
-schema_base_dir = os.path.abspath("storage")
-
-
-def get_metadata_schema_dir(irods_session: iRODSSession):
-    # check if it exists and if not, then create it
-    meta_data_schema_path = f"{schema_base_dir}/{irods_session.zone}/zone_schemas"
-    if not os.path.exists(meta_data_schema_path):
-        os.makedirs(meta_data_schema_path)
-    return meta_data_schema_path
 
 
 @cache.memoize(1200)

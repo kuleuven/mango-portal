@@ -1,5 +1,5 @@
 import datetime
-import glob
+import importlib
 import json
 import logging
 import mimetypes
@@ -13,7 +13,6 @@ from collections.abc import Mapping
 from operator import itemgetter
 from pathlib import Path, PurePath
 from urllib.parse import unquote
-import importlib
 
 import flask
 import httpx
@@ -46,8 +45,8 @@ from multidict import MultiDict
 from pdf2image import convert_from_path
 from PIL import Image
 
+from mango_portal import signals
 from mango_portal.csrf import csrf
-import mango_portal.signals as signals
 from mango_portal.lib.util import flatten_schema, generate_breadcrumbs
 from mango_portal.mango_ui import (
     collection_extra_tabs,
@@ -58,7 +57,6 @@ from mango_portal.mango_ui import (
 
 from ..common.error import flash_error
 from ..metadata_schema.base import get_schema_manager
-from ..metadata_schema.editor import get_metadata_schema_dir
 from ..template_overrides import get_template_override_manager
 
 logger = logging.getLogger(__name__)
@@ -169,7 +167,7 @@ def group_prefix_metadata_items(
         grouped_metadata[ANALYSIS_LABEL] = {}
     for avu in metadata_items:
         if avu.name.startswith(mango_prefix) and avu.name.count(".") >= 2:
-            (mango_schema_prefix, schema, avu_name) = avu.name.split(".", 2)
+            (_mango_schema_prefix, schema, avu_name) = avu.name.split(".", 2)
             # item.name = meta_name
             if schema not in grouped_metadata["schema"]:
                 grouped_metadata["schema"][schema] = MultiDict()
@@ -357,7 +355,6 @@ def collection_browse(collection=None):
             f"Schema manager found published schemas: {'|'.join(schemas.keys())}"
         )
 
-    other = current_app.config["MANGO_NOSCHEMA_LABEL"]
     grouped_metadata = group_prefix_metadata_items(
         current_collection.metadata(timestamps=True).items(),
         current_app.config["MANGO_SCHEMA_PREFIX"],
@@ -371,8 +368,6 @@ def collection_browse(collection=None):
     ):
         pass
     elif "schema" in grouped_metadata:
-        # json_template_dir = get_metadata_schema_dir(g.irods_session)
-
         for schema in grouped_metadata["schema"]:  # schema_labels[schema][item.name]:
             if schema_manager:
                 if schema not in schemas:
@@ -451,58 +446,21 @@ def collection_browse(collection=None):
                     )
                     pass
 
-        # now re-order the grouped entries according to the order from the flattened file
-        # for schema in schema_labels:
-        #    grouped_metadata[schema] = {}
-    # pprint.pprint(grouped_metadata)
-    # Now sort the metadata according to the schema definition
-    sorted_metadata = {}
-    # for schema in grouped_metadata:
-    #     if schema in schema_labels:
-    #         sorted_metadata[schema] = {}
-    #         for meta_data_name in schema_labels[schema]:
-    #             sorted_metadata[schema][meta_data_name] = grouped_metadata[schema].pop(
-    #                 meta_data_name, ""
-    #             )
-    #     else:
-    #         sorted_metadata[schema] = grouped_metadata[schema]
-    # pprint.pprint(sorted_metadata)
+
     acl_users = []
     permissions = g.irods_session.acls.get(current_collection, acl_users=acl_users)
-    # print(f"Older permissions")
-    # pprint.pprint(permissions)
-
-    # permissions2 = g.irods_session.acls.get(current_collection)
-    # print(f"New acls")
-    # pprint.pprint(permissions2)
 
     acl_users_dict = {user.name: user.type for user in acl_users}
     acl_counts = Counter([permission.access_name for permission in permissions])
 
     my_groups = g.irods_session.my_groups
 
-    # temp: look up metadata items in full, including create_time and modify_time
-    # from irods.query import Query
-    # from irods.column import Criterion, In
-    # from irods.models import CollectionMeta
-
-    # objects = [CollectionMeta]
-    # filters = []
-    # avu_ids = [metadata.avu_id for (_, metadata) in grouped_metadata[other].items()]
-    # metadata_objects = []
-    # if avu_ids:
-    #     filters += [In(CollectionMeta.id, avu_ids)]
-
-    # query = Query(g.irods_session, *objects).filter(*filters)
-    # metadata_objects = query.execute()
-
-    # end temp
     view_template = get_template_override_manager(
         g.irods_session.zone
     ).get_template_for_catalog_item(
         current_collection, "common/collection_view.html.j2"
     )
-    logging.info(
+    logger.info(
         f"Collection view: using template {view_template} for {current_collection.path}"
     )
     user_trash_path = f"/{g.irods_session.zone}/trash/home/{g.irods_session.username}"
@@ -588,7 +546,7 @@ def view_object(data_object_path):
         schema_manager = get_schema_manager(g.irods_session.zone, realm)
     if schema_manager:
         schemas = schema_manager.list_schemas(filters=["published"])
-        logging.info(f"Schema manager found schemas: {'|'.join(schemas.keys())}")
+        logger.info(f"Schema manager found schemas: {'|'.join(schemas.keys())}")
 
     acl_users = []
     group_analysis_unit = True
@@ -599,13 +557,7 @@ def view_object(data_object_path):
         group_analysis_unit=group_analysis_unit,
         schemas=list(schemas.keys()),
     )
-    schema_files = glob.glob(get_metadata_schema_dir(g.irods_session) + "/*.json")
-    # template_files = glob.glob("static/metadata-templates/*.json")
-    metadata_schema_filenames = [
-        base_file_name
-        for template_file in schema_files
-        if (base_file_name := os.path.basename(template_file)) != "uischema.json"
-    ]
+
     schema_labels = {}
     if (
         len(grouped_metadata) == 1
@@ -613,8 +565,6 @@ def view_object(data_object_path):
     ):
         pass
     elif "schema" in grouped_metadata:
-        json_template_dir = get_metadata_schema_dir(g.irods_session)
-
         for schema in grouped_metadata["schema"]:  # schema_labels[schema][item.name]:
             try:
                 if version := grouped_metadata["schema"][schema].get(
@@ -678,20 +628,6 @@ def view_object(data_object_path):
 
     my_groups = g.irods_session.my_groups
 
-    # temp: look up metadata items in full, including create_time and modify_time
-    # from irods.query import Query
-    # from irods.column import Criterion, In
-    # from irods.models import DataObjectMeta
-
-    # objects = [DataObjectMeta]
-    # filters = []
-    # avu_ids = [metadata.avu_id for metadata in meta_data_items]
-    # filters += [In(DataObjectMeta.id, avu_ids)]
-
-    # query = Query(g.irods_session, *objects).filter(*filters)
-    # metadata_objects = query.execute()
-
-    # end temp
     tika_result = {}
     tika_storage = (
         f"{current_app.root_path}/storage/{g.irods_session.zone}/tika_output"
@@ -746,33 +682,6 @@ def view_object(data_object_path):
     )
 
 
-# @browse_bp.route("/data-object/download/<path:data_object_path>")
-# def download_object(data_object_path):
-#     """
-#     """
-#     if not data_object_path.startswith("/"):
-#         data_object_path = "/" + data_object_path
-#     data_object = g.irods_session.data_objects.get(data_object_path)
-#     # Abort for too large files, 20MB limit for now
-#     if data_object.size > 20000000:
-#         return abort(413)
-
-#     local_path = f"/tmp/irods-download-{data_object.id}.dat"
-#     with open(local_path, "wb") as local_file, data_object.open() as irods_file:
-#         position = 0
-#         while position < data_object.size:
-#             read_bytes = min(
-#                 g.irods_session.data_objects.READ_BUFFER_SIZE,
-#                 data_object.size - position,
-#             )
-#             file_chunk = irods_file.read(read_bytes)
-#             bytes_read = len(file_chunk)
-#             local_file.write(file_chunk)
-#             position += bytes_read
-
-#     return send_file(
-#         local_path, as_attachment=True, attachment_filename=data_object.name
-#     )
 
 
 @browse_bp.route("/data-object/download/<path:data_object_path>")
@@ -781,7 +690,6 @@ def download_object(data_object_path):
 
     # convert url encoded characters back to their utf-8 equivalent so iRODS
     data_object_path = unquote(data_object_path)
-    print(f"data object download request for {data_object_path}")
 
     if not data_object_path.startswith("/"):
         data_object_path = "/" + data_object_path
@@ -830,12 +738,8 @@ def delete_collection():
     if "force_delete" in request.values:
         force_delete = True
     else:
-        force_delete = (
-            True
-            if collection_path.startswith(f"/{g.irods_session.zone}/trash")
-            else False
-        )
-    print(
+        force_delete = bool(collection_path.startswith(f"/{g.irods_session.zone}/trash"))
+    logger.info(
         f"Recursive and forced remove of {collection_path} based on /{g.irods_session.zone}/trash: {force_delete}"
     )
     # workaround for a problem in tier1-data
@@ -875,11 +779,8 @@ def delete_data_object():
     if "force_delete" in request.values:
         force_delete = True
     else:
-        force_delete = (
-            True
-            if data_object_path.startswith(f"/{g.irods_session.zone}/trash")
-            else False
-        )
+        force_delete = bool(data_object_path.startswith(f"/{g.irods_session.zone}/trash"))
+        
     g.irods_session.data_objects.get(data_object_path).unlink(force=force_delete)
 
     if force_delete:
@@ -967,46 +868,6 @@ def collection_upload_stream(collection: str):
     else:
         logger.info("No file name present")
         return make_response(flask.jsonify({"message": "missing filename"}), 400)
-
-
-@browse_bp.route("/collection/upload/file", methods=["POST", "PUT"])
-def collection_upload_file():
-    """
-    Deprecated, use collection_upload_stream route instead
-    """
-    MANGO_STORAGE_BASE_PATH = Path("storage")
-    TEMP_PATH = MANGO_STORAGE_BASE_PATH / "tmp"
-    if not TEMP_PATH.exists():
-        TEMP_PATH.mkdir(parents=True, exist_ok=True)
-
-    collection = request.form["collection"]
-    logger.info(f"Requested upload file for collection {collection}")
-    f = request.files["file"]
-    temp_file = tempfile.TemporaryFile(dir=TEMP_PATH)  # tempfile.mktemp(dir=TEMP_PATH)
-    logger.info(f"Temporary file for upload: {temp_file.name}")
-    f.save(temp_file)
-
-    g.irods_session.data_objects.put(temp_file_name, collection + "/" + f.filename)
-    data_object: iRODSDataObject = g.irods_session.data_objects.get(
-        f"{collection}/{f.filename}"
-    )
-
-    temp_file.close()
-
-    signals.data_object_added.send(
-        current_app._get_current_object(),
-        irods_session=g.irods_session,
-        data_object_path=data_object.path,
-    )
-
-    if "redirect_route" in request.values:
-        return redirect(request.values["redirect_route"])
-    if "redirect_hash" in request.values:
-        return redirect(
-            request.referrer.split("#")[0] + request.values["redirect_hash"]
-        )
-    return redirect(request.referrer)
-
 
 @browse_bp.route("/collection/add/subcollection", methods=["POST"])
 def add_collection():
