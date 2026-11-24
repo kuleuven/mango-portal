@@ -42,6 +42,9 @@ def get_app(
     rootlogger = logging.getLogger()
     rootlogger.setLevel("INFO")
 
+    if root_path is None:
+        root_path = os.getcwd()  # default to current working directory if not provided
+
     app = Flask(
         __name__,
         root_path=root_path,

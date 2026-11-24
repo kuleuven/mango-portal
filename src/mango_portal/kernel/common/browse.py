@@ -694,7 +694,7 @@ def view_object(data_object_path):
     # end temp
     tika_result = {}
     tika_storage = (
-        f"{current_app.instance_path}/storage/{g.irods_session.zone}/tika_output"
+        f"{current_app.root_path}/storage/{g.irods_session.zone}/tika_output"
     )
     tika_file_path = f"{tika_storage}/{data_object.id}.tika.json"
     ## Take into account tz info in a BC way, this was added in recent iRODS versions
@@ -1171,7 +1171,7 @@ def ask_tika(data_object_path):
 @browse_bp.route("/data-object/preview/<path:data_object_path>")
 def object_preview(data_object_path):
     """ """
-    thumbnail_storage = f"{current_app.instance_path}/storage/{g.irods_session.zone}/{__name__}/object_preview"
+    thumbnail_storage = f"{current_app.root_path}/storage/{g.irods_session.zone}/{__name__}/object_preview"
     if not os.path.exists(thumbnail_storage):
         os.makedirs(thumbnail_storage)
     data_object_path = unquote(data_object_path)
