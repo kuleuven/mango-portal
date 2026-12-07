@@ -204,8 +204,14 @@ class TemplateOverrideManager:
         )  # if the all section exists it will be added and needs to be set
 
     def get_template_for_catalog_item(
-        self, catalog_item: iRODSDataObject | iRODSCollection, source_template_path
+        self,
+        catalog_item: iRODSDataObject | iRODSCollection | None,
+        source_template_path,
     ) -> str:
+        if catalog_item is None:
+            logger.debug(f"Catalog item is None, returning {source_template_path=}")
+            return source_template_path
+
         # First check if there is a dedicated override
         try:
             override_template_avus = catalog_item.metadata.get_all(
@@ -262,7 +268,9 @@ template_overrides_bp = Blueprint("template_overrides_bp", __name__)
 
 @template_overrides_bp.app_template_filter(name="mango_template")
 def mango_template_override_filter(
-    template: str, zone: str, catalog_item: iRODSDataObject | iRODSCollection = None
+    template: str,
+    zone: str,
+    catalog_item: iRODSDataObject | iRODSCollection | None = None,
 ) -> str:
     return get_template_override_manager(zone).get_template_for_catalog_item(
         catalog_item, template
