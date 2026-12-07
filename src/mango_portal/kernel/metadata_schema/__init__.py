@@ -1,11 +1,3 @@
-# """Public API for the metadata schema subsystem.
-
-# Importing this module is cheap and side-effect-free. It only re-exports the
-# abstract interfaces. To use a configured schema manager, call
-# `extension.schema_extension.init_app(app)` from your app factory, then use
-# `extension.get_schema_manager(zone, realm)`.
-# """
-
 # from .base import (
 #     SCHEMA_CORE_PERMISSIONS,
 #     SCHEMA_PERMISSIONS,

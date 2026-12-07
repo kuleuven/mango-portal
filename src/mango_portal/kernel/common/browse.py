@@ -529,7 +529,7 @@ def view_object(data_object_path):
                 mime_avu = iRODSMeta(MIME_TYPE_ATTRIBUTE_NAME, mime_type)
                 data_object.metadata.set(mime_avu)
                 # meta_data_items.append(mime_avu)
-                logging.info(
+                logger.info(
                     f"mime-type was not set for object {data_object.path}, so we blubbed a bit into magic"
                 )
 
@@ -917,7 +917,7 @@ def ask_tika(data_object_path):
     """ """
     # impose referral:
     referral = url_for("browse_bp.view_object", data_object_path=data_object_path)
-    logging.info(f"Tika referral: {referral}")
+    logger.info(f"Tika referral: {referral}")
 
     # FETCH FROM CONFIG INSTEAD
     tika_host = current_app.config["TIKA_URL"].rstrip("/")
@@ -1077,7 +1077,7 @@ def object_preview(data_object_path):
                     image.thumbnail((400, 400))
                     image.save(f"{thumbnail_storage}/{data_object.id}.png")
                 except Exception as e:
-                    logging.info(f"failed generating preview for {data_object_path}")
+                    logger.info(f"failed generating preview for {data_object_path}")
             os.unlink(local_path)
         if os.path.exists(f"{thumbnail_storage}/{data_object.id}.png"):
             return send_file(f"{thumbnail_storage}/{data_object.id}.png", "image/png")
@@ -1304,7 +1304,7 @@ def bulk_operation_items():
             alternate_path = path_to_check.parent / (
                 path_to_check.stem + "-copy" + path_to_check.suffix
             )
-            logging.info(
+            logger.info(
                 f"{path_to_check} already exists, renaming to {alternate_path}"
             )
             flash(
@@ -1312,7 +1312,6 @@ def bulk_operation_items():
                 "warning",
             )
             return get_safe_path_if_data_object_exists(alternate_path)
-        # logging.info(f"get safe path: {path_to_check} does not exist yet")
         return path_to_check
 
     if action == "move":
@@ -1335,7 +1334,6 @@ def bulk_operation_items():
                     try:
                         safe_path = get_safe_path_if_data_object_exists(new_path)
                         safe_path_as_string = safe_path.as_posix()
-                        # logging.info(f"Moving {item_path} to {safe_path_as_string}")
                         irods_session.data_objects.move(item_path, safe_path_as_string)
                         signals.data_object_moved.send(
                             current_app._get_current_object(),
@@ -1380,7 +1378,6 @@ def bulk_operation_items():
                     try:
                         safe_path = get_safe_path_if_data_object_exists(new_path)
                         safe_path_as_string = safe_path.as_posix()
-                        # logging.info(f"Copying {item_path} to {safe_path_as_string}")
                         irods_session.data_objects.copy(item_path, safe_path_as_string)
                         signals.data_object_copied.send(
                             current_app._get_current_object(),

@@ -17,10 +17,12 @@ from irods.session import iRODSSession
 from slugify import slugify
 from werkzeug.datastructures import MultiDict
 
-from mango_portal import lib, signals
-from mango_portal.lib.util import flatten_schema, btoa, execute_atomic_operations
+from mango_portal import signals
+from mango_portal.lib.util import btoa, execute_atomic_operations, flatten_schema
 
 from .base import SchemaManager, get_schema_manager
+
+logger = logging.getLogger(__name__)
 
 metadata_schema_form_bp = Blueprint(
     "metadata_schema_form_bp",
@@ -57,7 +59,7 @@ def convert_to_multi_dict(metadata_items, multidict: MultiDict, unit_level=1):
         for meta_data_item in metadata_items
         if len(meta_data_item.name.split(".")) == name_length
     ]
-    composite_fields = set(
+    composite_fields = {
         (
             ".".join(meta_data_item.name.split(".")[:name_length]),
             (
@@ -68,10 +70,10 @@ def convert_to_multi_dict(metadata_items, multidict: MultiDict, unit_level=1):
         )
         for meta_data_item in metadata_items
         if len(meta_data_item.name.split(".")) > name_length
-    )
+    }
     if len(composite_fields) > 1:
         composite_fields = sorted(
-            list(composite_fields), key=lambda x: int(x[1].split(".")[unit_level - 1])
+            composite_fields, key=lambda x: int(x[1].split(".")[unit_level - 1])
         )
     for meta_data_item in simple_fields:
         multidict.add(meta_data_item.name, meta_data_item.value)
@@ -95,7 +97,6 @@ def convert_to_multi_dict(metadata_items, multidict: MultiDict, unit_level=1):
 
 @metadata_schema_form_bp.route("/metadata-schema/edit", methods=["POST", "GET"])
 def edit_schema_metadata_for_item():
-    """ """
     return edit_metadata(
         irods_session=g.irods_session,
         request_values=request.values,
@@ -125,10 +126,10 @@ def edit_metadata(
     schema_manager: SchemaManager = get_schema_manager(
         zone=g.irods_session.zone, realm=realm
     )
-    logging.info(f"Using metadata schema {schema}")
+    logger.info(f"Using metadata schema {schema}")
 
     schema_as_json = schema_manager.load_schema(schema_name=schema, status="published")
-    logging.info(schema_as_json)
+    logger.info(schema_as_json)
     form_dict = {}
     flat_form_dict = {}
     if schema_as_json:
@@ -144,7 +145,7 @@ def edit_metadata(
         if item_type == "data_object"
         else irods_session.collections.get(object_path)
     )
-    setattr(catalog_item, "item_type", item_type)
+    catalog_item.item_type = item_type
 
     if method == "GET":
         form_values = MultiDict()
@@ -239,7 +240,6 @@ def edit_metadata(
 
 @metadata_schema_form_bp.route("/metadata-schema/delete-metadata", methods=["POST"])
 def delete_schema_metadata_for_item():
-    """ """
     form_parameters = request.values.to_dict()
     schema_identifier = form_parameters["schema_identifier"]
     item_path = form_parameters["item_path"]

@@ -32,8 +32,7 @@ def get_app(
     from mango_lib.jinja import MangoJinjaExtension
     from werkzeug.exceptions import HTTPException, ServiceUnavailable
 
-    import mango_portal.irods_session_pool as irods_session_pool
-    import mango_portal.version as version
+    from mango_portal import irods_session_pool, version
 
     from .cache import cache
     from .csrf import csrf
@@ -164,10 +163,10 @@ def get_app(
         from .mango_ui import admin_navbar_entries, navbar_entries
 
         for blueprint in admin_navbar_entries:
-            logging.info(f"Admin UI: added {blueprint}")
+            rootlogger.info(f"Admin UI: added {blueprint}")
 
         for blueprint in navbar_entries:
-            logging.info(f"UI: added {blueprint}")
+            rootlogger.info(f"UI: added {blueprint}")
 
         return {
             "admin_navbar_entries": admin_navbar_entries,

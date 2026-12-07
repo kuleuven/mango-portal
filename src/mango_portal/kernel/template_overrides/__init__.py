@@ -14,13 +14,15 @@ from flask import Blueprint, Flask
 from irods.collection import iRODSCollection
 from irods.data_object import iRODSDataObject
 
+logger = logging.getLogger(__name__)
+
 # Try application config first, fall back to the packaged default
 try:
     config = importlib.import_module("config")
-    logging.info("Using application config.py")
+    logger.info("Using application config.py")
 except ModuleNotFoundError:
     config = importlib.import_module("mango_portal.default_config")
-    logging.info("Falling back to mango_portal.default_config")
+    logger.info("Falling back to mango_portal.default_config")
 
 MANGO_OVERRIDE_TEMPLATE_AVU = "mg.template_override"
 MANGO_OVERRIDE_SOURCE_TEMPLATES = (
@@ -46,9 +48,9 @@ if override_rule_blocks_path.exists():
     override_rule_blocks = {
         zone_block["zone"]: zone_block for zone_block in override_rule_blocks_list
     }
-    logging.info(f"Found template override config file {override_rule_blocks_path}")
+    logger.info(f"Found template override config file {override_rule_blocks_path}")
 else:
-    logging.warning(
+    logger.warning(
         f"No template override configuration found: {override_rule_blocks_path}"
     )
 
@@ -57,6 +59,9 @@ class TemplateOverrideManager:
     """
     view templates and selected components can be overridden based on either a dedicated metadata item or
     through a rule that involves several criteria
+
+    @todo optimize rule checking and matching logic for performance and maintainability, also deal with the static warnings
+
 
     """
 
@@ -132,11 +137,11 @@ class TemplateOverrideManager:
                     elif isinstance(match_value, str):
                         match_value = match_value.replace("{{zone}}", self.zone)
                     else:
-                        logging.warning(
+                        logger.warning(
                             f"No str or list type for match_value {match_value}"
                         )
 
-                    logging.info(
+                    logger.info(
                         f"Hey a path rule applied, checking match_value {match_value}"
                     )
                     return (
@@ -148,7 +153,7 @@ class TemplateOverrideManager:
                     )
                 case "subtree":
                     # For subtree lists, one of the items must match
-                    logging.info(f"Entering subtree rule for override {match_value}")
+                    logger.info(f"Entering subtree rule for override {match_value}")
                     if isinstance(match_value, list):
                         for subtree in match_value:
                             subtree = subtree.replace(
@@ -170,7 +175,7 @@ class TemplateOverrideManager:
                     return (len(catalog_item.path.split("/")) - 1) == int(match_value)
 
                 case _:
-                    logging.warning(
+                    logger.warning(
                         f"Unsupported match method {match_key} in template overrides"
                     )
 
@@ -212,31 +217,25 @@ class TemplateOverrideManager:
                     if source.strip() == source_template_path:
                         return target.strip()
                 except Exception:
-                    pass
+                    logger.debug(
+                        f"Failed to parse override template AVU value: {override_template_avu.value}"
+                    )
 
         except Exception as e:
-            # logging.debug(
-            #     f"No dedicated template definition found in metadata for {catalog_item.path}: {e}"
-            # )
-            pass
+            logger.debug(
+                f"No dedicated template definition found in metadata for {catalog_item.path}: {e}"
+            )
 
         # check if there exists a rule for this template
         if source_template_path not in self.rules:
-            logging.info(f"No source path {source_template_path} in rules")
+            logger.info(f"No source path {source_template_path} in rules")
             return source_template_path
 
         if source_template_path in self.rules:
-            # print(json.dumps(self.rules[source_template_path], indent=3))
-            # logging.warning("No matches in template override rule")
-            # return source_template_path
-            # now the real rule processing
             for rule_set in self.rules[source_template_path]:
                 if "matches" in rule_set and self.check_rules(
                     catalog_item=catalog_item, matches=rule_set["matches"]
                 ):
-                    # logging.info(
-                    #     f"Rule matched for {catalog_item.path}: source {source_template_path} -> {rule_set['target']}"
-                    # )
                     return rule_set["target"]
         # so nothing matches, return the source_path
         return source_template_path
@@ -253,7 +252,7 @@ def get_template_override_manager(zone: str):
     return template_override_managers[zone]
 
 
-logging.info(
+logger.info(
     f"Template override managers: found dedicated configs for zones {list(template_override_managers.keys())}"
 )
 

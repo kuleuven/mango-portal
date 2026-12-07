@@ -11,7 +11,6 @@ def require_mango_portal_admin(func):
         if "mango_portal_admin" not in g.irods_session.roles:
             flash("You are not a portal admin", "danger")
             return redirect(request.referrer)
-        # logging.info(f"{g.irods_session.username} is portal admin, all good")
         return func(*args, **kwargs)
 
     return inner

@@ -1,6 +1,7 @@
 import os
-from cachelib import FileSystemCache
 import uuid
+
+from cachelib import FileSystemCache
 
 MANGO_AUTH = os.environ.get("MANGO_AUTH", "login")  # "localdev" or "login"
 MANGO_LOGIN_ACTION = "user_bp.login_basic"

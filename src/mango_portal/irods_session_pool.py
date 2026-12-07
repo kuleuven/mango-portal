@@ -6,10 +6,11 @@ from threading import Event, Lock, Thread
 from flask import current_app
 from irods.models import Group, User
 from irods.session import iRODSSession
-
 from irods.user import iRODSGroup
 
-import mango_portal.signals as signals
+from mango_portal import signals
+
+logger = logging.getLogger(__name__)
 
 # global pool of irods session as a dict of wrapped iRODSUSerSession objects
 irods_user_sessions = {}
@@ -45,7 +46,7 @@ class iRODSUserSession(iRODSSession):
 
     def __del__(self):
         # release connections upon object destruction
-        logging.info(f"Session {self.irods_session.username} going away, bye!")
+        logger.info(f"Session {self.irods_session.username} going away, bye!")
         self.irods_session.cleanup()
 
     def init_or_refresh_groups(self):
@@ -98,18 +99,13 @@ class SessionCleanupThread(Thread):
                 or user_session.lock.locked()
             }
 
-            # for session_id, user_session in irods_user_sessions.items():
-            #     session_age = (current_time - user_session.last_accessed).total_seconds()
-            #     logging.info(f"Inspecting for {session_id}: age={session_age}, lock state={user_session.lock.locked()}")
-            #     if session_age > SESSION_TTL and not user_session.lock.locked():
-            #         del irods_user_sessions[session_id]
-            #         logging.info(f"Removed {session_id}")
+
             time.sleep(5)
             # emit a heartbeat logging at most every 300 seconds
             if time.time() - self.heartbeat_time > HEARTBEAT_INTERVAL:
                 # reset the heartbeat reference time point
                 self.heartbeat_time = time.time()
-                logging.info(f"User session cleanup heartbeat")
+                logger.info("User session cleanup heartbeat")
 
 
 def add_irods_session(
@@ -164,7 +160,7 @@ def check_and_restart_cleanup():
     global cleanup_old_sessions_thread
     cleanup_old_sessions_thread.join(0.0)
     if not cleanup_old_sessions_thread.is_alive():
-        logging.info("Session cleanup: started a new thread since the daemon died")
+        logger.info("Session cleanup: started a new thread since the daemon died")
         cleanup_old_sessions_thread = SessionCleanupThread()
         cleanup_old_sessions_thread.start()
 
