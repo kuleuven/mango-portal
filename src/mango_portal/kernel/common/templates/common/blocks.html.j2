@@ -156,9 +156,9 @@
         {% if items|length == 0 %}
             <p class="fw-light">(Empty)</p>
         {% elif items|length == 1 %}
-            <p>{{ items[0].value | bleach_clean(tags=['br']) | safe }}</p>
+            <p>{{ items[0].value | bleach_clean(tags=['br']) }}</p>
         {% else %}
-            <p>{{ items | map(attribute='value') | join(', ') | safe }}</p>
+            <p>{{ items | map(attribute='value') | join(', ') }}</p>
         {% endif %}
     {% endif %}
 {% endmacro %}
@@ -323,7 +323,7 @@
                     let json_metadata = JSON.stringify(metadata, null, "  ")
                     
                     // print stringified metadata
-                    document.querySelector("pre#metadata-json").innerHTML = json_metadata;
+                    document.querySelector("pre#metadata-json").textContent = json_metadata;
                     
                     // download metadata 
                     document.querySelector("a#download-metadata").href = `data:text/json;charset=utf-8,${json_metadata}`
@@ -350,7 +350,7 @@
                         })
                    
                         json_metadata = JSON.stringify(filtered_json, null, "  ");
-                        document.querySelector("pre#metadata-json").innerHTML = json_metadata;
+                        document.querySelector("pre#metadata-json").textContent = json_metadata;
                         document.querySelector("a#download-metadata").href = `data:text/json;charset=utf-8,${json_metadata}`
                     }
                     
@@ -491,7 +491,7 @@
                         {% elif head == "Value" %}
                             <td data-bs-toggle="tooltip"
                                 data-bs-title="Created: {{ item.create_time }} | Modified: {{ item.modify_time }}"
-                                class="text-break">{{ item.value | bleach_clean(tags=['br']) | safe }}</td>
+                                class="text-break">{{ item.value | bleach_clean(tags=['br']) }}</td>
                         {% elif head == "Units" %}
                             <td class="text-left">{{ item.units if item.units is not none }}</td>
                         {% elif head == "Edit" %}
