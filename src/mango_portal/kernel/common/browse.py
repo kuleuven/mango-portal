@@ -923,7 +923,7 @@ def ask_tika(data_object_path):
     tika_host = current_app.config["TIKA_URL"].rstrip("/")
     tika_url = f"{tika_host}/tika/text"
     tika_storage = (
-        f"{current_app.instance_path}/storage/{g.irods_session.zone}/tika_output"
+        f"{current_app.root_path}/storage/{g.irods_session.zone}/tika_output"
     )
     if not os.path.exists(tika_storage):
         os.makedirs(tika_storage)
@@ -1394,7 +1394,7 @@ def bulk_operation_items():
 
     if action == "download":
         # @todo move and read from global config
-        MANGO_STORAGE_BASE_PATH = Path("storage")
+        MANGO_STORAGE_BASE_PATH = Path(current_app.root_path) / "storage"
         MAX_BD_ITEM_SIZE = 20 * 1024 * 1024 * 1024
         MAX_TOTAL_ARCHIVE_SIZE = 50 * 1024 * 1024 * 1024
 
