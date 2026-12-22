@@ -911,6 +911,34 @@ def add_collection():
         )
     return redirect(request.referrer)
 
+def tika_extract_metadata_from_file(file_path: str | Path, tika_host: str, *, skip_ocr: bool = True) -> list[dict]:
+    """Extract metadata from a file using Apache Tika. Tika 4.x: no more headers, but json config as payload"""
+    path = Path(file_path)
+
+    with path.open("rb") as f:
+        files = {"file": (path.name, f)}
+        headers={"Accept": "application/json"}
+
+        if skip_ocr:
+            config = {"parse-context": {"text-recognizers": {"enabled": False}}}
+            data = {"config": json.dumps(config)}
+            response = httpx.post(
+                f"{tika_host}/rmeta/config",
+                files=files,
+                data=data,
+                timeout=60.0,
+                headers=headers
+            )
+        else:
+            response = httpx.put(
+                f"{tika_host}/rmeta/text",
+                content=f.read(),
+                headers=headers,
+                timeout=60.0,
+            )
+    response.raise_for_status()
+    return response.json()
+
 
 @browse_bp.route("/data-object/ask_tika/<path:data_object_path>")
 def ask_tika(data_object_path):
@@ -919,9 +947,8 @@ def ask_tika(data_object_path):
     referral = url_for("browse_bp.view_object", data_object_path=data_object_path)
     logger.info(f"Tika referral: {referral}")
 
-    # FETCH FROM CONFIG INSTEAD
     tika_host = current_app.config["TIKA_URL"].rstrip("/")
-    tika_url = f"{tika_host}/tika/text"
+
     tika_storage = (
         f"{current_app.root_path}/storage/{g.irods_session.zone}/tika_output"
     )
@@ -956,10 +983,7 @@ def ask_tika(data_object_path):
         and "skip-tika-cache" not in request.values
     ):
         with open(tika_file_path, mode="r") as tika_file:
-            tika_result = json.load(tika_file)
-            tika_result["X-ANALYSIS-timestamp"] = analysis_timestamp.replace(
-                tzinfo=datetime.timezone.utc, microsecond=0
-            ).isoformat()
+            result = json.load(tika_file)
     # temporary limit: @todo create an async handler
     elif data_object.size > 200_000_000:
         flash(
@@ -975,28 +999,13 @@ def ask_tika(data_object_path):
                 data_object_path, destination, **options
             )
 
-            # files = {"file": (data_object.name, open(destination, mode="rb").read())}
-            headers = {
-                "Accept": "application/json",
-                # "Content-Type": "application/octet-stream",
-                # "X-Tika-OCRLanguage": "eng+fra"
-            }
-            # pprint.pprint(request.values)
-            if "do-tika-ocr" not in request.values:
-                # "X-Tika-OCRmaxFileSizeToOcr": "0",  # Tika 1.x
-                # "X-Tika-OCRskipOcr": "true", #Tika 2.x
-                headers["X-Tika-OCRskipOcr"] = "true"
+            skip_ocr = not ("do-tika-ocr" in request.values)
+
             try:
-                res = httpx.put(
-                    url=tika_url,
-                    headers=headers,
-                    content=Path(destination).read_bytes(),
-                )
-                result = dict(sorted(res.json().items()))
-                # pprint.pprint(result)
-                # strip multiple blank lines to just one
-                result["X-TIKA:content"] = re.sub("\n+", "\n", result["X-TIKA:content"])
-                result["X-TIKA:content"] = result["X-TIKA:content"].strip()
+                result = tika_extract_metadata_from_file(destination, tika_host, skip_ocr=skip_ocr)
+                if type(result) == list:
+                    result = result[0]
+                result = dict(sorted(result.items(), key=lambda x: x[0]))
                 with open(tika_file_path, mode="w") as tika_file:
                     json.dump(result, fp=tika_file)
                 flash(f"Data object {data_object_path} analyzed with Tika", "success")
@@ -1010,23 +1019,12 @@ def ask_tika(data_object_path):
             result = {"error": f"Tika discover service is not reachable: {e}"}
             flash(f"Tika analysis service is not reachable", "warning")
 
-    if "X-TIKA:content" in result and len(result["X-TIKA:content"]) > 50000:
-        result["X-TIKA:content"] = (
-            result["X-TIKA:content"][:50000] + "\n ------☢️-truncated-☢️-------\n"
-        )
 
     if "redirect_route" in request.values:
         return redirect(request.values["redirect_route"])
     if "redirect_hash" in request.values:
         return redirect(referral.split("#")[0] + request.values["redirect_hash"])
     return redirect(referral)
-
-    # return render_template(
-    #     "object_ask_tika.html.j2",
-    #     data_object=data_object,
-    #     breadcrumbs=generate_breadcrumbs(data_object_path),
-    #     result=result,
-    # )
 
 
 @browse_bp.route("/data-object/preview/<path:data_object_path>")
