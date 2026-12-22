@@ -176,9 +176,7 @@ class ComplexField {
     button_pre.prepend(plus_icon);
     div.appendChild(button_pre);
 
-    let input_methods = [library_request.library, designer, json_input];
-
-    input_methods.forEach((im) => {
+    const create_input_method_button = (im) => {
       let btn = Field.quick(
         "button",
         "btn btn-primary btn-sm fw-bold ms-1",
@@ -188,9 +186,32 @@ class ComplexField {
       btn.id = im.name;
       btn.setAttribute("data-bs-toggle", "modal");
       btn.setAttribute("data-bs-target", `#${im.modal_id}`);
-      // on click, the modal will also update `new_field_idx` based on the index of the field on top of it
       btn.addEventListener("click", () => im.attach_schema(this));
-      div.appendChild(btn);
+      return btn;
+    };
+
+    [designer, json_input].forEach((im) => {
+      div.appendChild(create_input_method_button(im));
+    });
+
+    const library_button = Field.quick(
+      "button",
+      "btn btn-primary btn-sm fw-bold ms-1",
+      "Loading library..."
+    );
+    library_button.type = "button";
+    library_button.disabled = true;
+    div.insertBefore(library_button, div.children[1]);
+
+    library_request.then((request) => {
+      if (request === null) {
+        library_button.textContent = "Library unavailable";
+        return;
+      }
+      div.replaceChild(
+        create_input_method_button(request.library),
+        library_button
+      );
     });
 
     return div;

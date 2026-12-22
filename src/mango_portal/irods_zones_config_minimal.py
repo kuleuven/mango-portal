@@ -1,10 +1,4 @@
-import os
 import ssl
-
-API_URL = os.environ.get(
-    "API_URL", "https://icts-p-coz-data-platform-api.cloud.icts.kuleuven.be"
-)
-API_TOKEN = os.environ.get("API_TOKEN", "")
 
 DEFAULT_IRODS_PARAMETERS = {"port": 1247, "irods_authentication_scheme": "native"}
 # {   "port": 1247,
@@ -39,6 +33,5 @@ irods_zones = {
         "ssl_settings": {},
         "admin_users": [],
         "logo": "mango-logo.png",  # path in static folder
-        "splash_image": "inca_quipu.jpg",
     },
 }

@@ -1,7 +1,10 @@
+import importlib
+import logging
+import os
 from datetime import datetime
+
 from flask import (
     Blueprint,
-    current_app as app,
     flash,
     g,
     redirect,
@@ -10,15 +13,17 @@ from flask import (
     session,
     url_for,
 )
-from irods.session import iRODSSession
+from flask import (
+    current_app as app,
+)
 from irods.exception import PAM_AUTH_PASSWORD_FAILED
-from ..template_overrides import get_template_override_manager
+from irods.session import iRODSSession
 
 import mango_portal.irods_session_pool as irods_session_pool
-import logging
-import importlib
-import os
 
+from ..template_overrides import get_template_override_manager
+
+logger = logging.getLogger(__name__)
 
 irods_zone_config_module = importlib.import_module(
     os.getenv("IRODS_ZONES_CONFIG", "mango_portal.irods_zones_config")
@@ -35,7 +40,6 @@ user_bp = Blueprint(
 
 @user_bp.route("/user/groups")
 def my_groups():
-    """ """
 
     my_groups = g.irods_session.my_groups
     return render_template("mygroups.html.j2", my_groups=my_groups)
@@ -43,7 +47,6 @@ def my_groups():
 
 @user_bp.route("/user/profile")
 def my_profile():
-    """ """
 
     me = g.irods_session.user
     my_groups = g.irods_session.my_groups
@@ -78,7 +81,6 @@ def my_profile():
 
 @user_bp.route("/group/members/<group_name>")
 def group_members(group_name):
-    """ """
     members = []
     status = "Ok"
     try:
@@ -169,7 +171,7 @@ def login_basic():
                 "login_time": datetime.now(),
             }
         ]
-        logging.info(
+        logger.info(
             f"User {irods_session.username}, zone {irods_session.zone} logged in"
         )
 

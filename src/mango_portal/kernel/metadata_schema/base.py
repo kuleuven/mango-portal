@@ -1,5 +1,4 @@
 import importlib
-import logging
 import json
 import logging
 import re
@@ -11,20 +10,10 @@ from irods.collection import iRODSCollection
 from irods.column import Criterion
 from irods.data_object import iRODSDataObject
 from irods.models import Collection, DataObject, DataObjectMeta
-from irods.session import iRODSSession
 
+
+from irods.session import iRODSSession
 from mango_lib.irods.auth import get_zone_operator_session
-#from .schema_handler import FileSystemSchemaManager
-
-# Try application config first, fall back to the packaged default
-# try:
-#     config = importlib.import_module("config")
-#     logging.info("Using application config.py")
-# except ModuleNotFoundError:
-#     config = importlib.import_module("mango_portal.default_config")
-#     logging.info("Falling back to mango_portal.default_config")
-
-from irods.session import iRODSSession
 
 SCHEMA_CORE_PERMISSIONS = {
     "read_schema": 1 << 0,
@@ -37,6 +26,8 @@ SCHEMA_CORE_PERMISSIONS = {
     "create_new_schema_draft": 1 << 7,
     "archive_schema": 1 << 8,  # basically disable the schema
 }
+
+logger = logging.getLogger(__name__)
 
 
 def combine_permissions(_keys: list[str]):
@@ -100,21 +91,6 @@ class BaseSchemaPermissionsManager:
         return self.schema_permissions
 
 
-# register the schema permissions manager
-# need to import the class from the config and instantiate it
-# schema_permissions_manager_config = getattr(
-#     config,
-#     "MANGO_SCHEMA_PERMISSIONS_MANAGER_CLASS",
-#     {
-#         "module": "mango_portal.kernel.metadata_schema.base",
-#         "class": "BaseSchemaPermissionsManager",
-#     },
-# )
-
-
-
-
-
 MANGO_STORAGE_BASE_PATH = Path("storage")
 VERSION_PATTERN = re.compile(
     r"-v(\d+\.\d+\.\d+)(?:\.json|-published\.json|-draft\.json)$"
@@ -157,7 +133,7 @@ class FileSystemSchemaManager(SchemaManager):
                 bugfix = str(int(bugfix) + 1)
             # locals()[part] = int(locals()[part]) + 1 this does not work :(((((
             new_version = ".".join((major, minor, bugfix))
-            logging.info(
+            logger.info(
                 f"incrementing for {version_string} and part {part} to {locals()[part]}"
             )
             return new_version
@@ -307,7 +283,7 @@ class FileSystemSchemaManager(SchemaManager):
                     "valid": False,
                     "message": f"Only archived versions for schema {schema_name} in zone {self.zone} and realm {self.realm}",
                 }
-                logging.warn(
+                logger.warning(
                     f"Only archived versions for schema {schema_name} in zone {self.zone} and realm {self.realm}. Requested version ({current_version}) is smaller than latest recorded version ({current_schema_info['latest_version']})"
                 )
             else:
@@ -315,7 +291,7 @@ class FileSystemSchemaManager(SchemaManager):
                     "valid": False,
                     "message": f"Requested version ({current_version}) is smaller than latest recorded version ({current_schema_info['latest_version']})",
                 }
-                logging.warn(
+                logger.warning(
                     f"Problem: requested schema version ({current_version}) to store smaller than highest so far ({current_schema_info['latest_version']}) for {schema_name} in zone {self.zone} and realm {self.realm}"
                 )
 
@@ -328,7 +304,7 @@ class FileSystemSchemaManager(SchemaManager):
                 "valid": False,
                 "message": f"requested schema title is different from existing for schema {schema_name} in zone {self.zone} and realm {self.realm}",
             }
-            logging.warn(
+            logger.warning(
                 f"Refused to change title for schema {schema_name} in zone {self.zone} and realm {self.realm}"
             )
 
@@ -429,7 +405,7 @@ class FileSystemSchemaManager(SchemaManager):
         if current_schema_info["total_count"] == 0:
             current_schema_path = self._get_realm_schemas_path() / schema_name
             current_schema_path.rmdir()
-            logging.warn(
+            logger.warning(
                 f"Removed schema directory {current_schema_path} from file system because there are no more files left"
             )
         # TODO: check for multiple drafts, published versions that may be there because of non robust handling
@@ -523,7 +499,7 @@ class iRODSSchemaManager(SchemaManager):
                 bugfix = str(int(bugfix) + 1)
             # locals()[part] = int(locals()[part]) + 1 this does not work :(((((
             new_version = ".".join((major, minor, bugfix))
-            logging.info(
+            logger.info(
                 f"incrementing for {version_string} and part {part} to {locals()[part]}"
             )
             return new_version
@@ -727,7 +703,7 @@ class iRODSSchemaManager(SchemaManager):
                     "valid": False,
                     "message": f"Only archived versions for schema {schema_name} in zone {self.zone} and realm {self.realm}",
                 }
-                logging.warn(
+                logger.warning(
                     f"Only archived versions for schema {schema_name} in zone {self.zone} and realm {self.realm}. Requested version ({current_version}) is smaller than latest recorded version ({current_schema_info['latest_version']})"
                 )
             else:
@@ -735,7 +711,7 @@ class iRODSSchemaManager(SchemaManager):
                     "valid": False,
                     "message": f"Requested version ({current_version}) is smaller than latest recorded version ({current_schema_info['latest_version']})",
                 }
-                logging.warn(
+                logger.warning(
                     f"Problem: requested schema version ({current_version}) to store smaller than highest so far ({current_schema_info['latest_version']}) for {schema_name} in zone {self.zone} and realm {self.realm}"
                 )
 
@@ -748,7 +724,7 @@ class iRODSSchemaManager(SchemaManager):
                 "valid": False,
                 "message": f"requested schema title is different from existing for schema {schema_name} in zone {self.zone} and realm {self.realm}",
             }
-            logging.warn(
+            logger.warning(
                 f"Refused to change title for schema {schema_name} in zone {self.zone} and realm {self.realm}"
             )
 
@@ -856,7 +832,7 @@ class iRODSSchemaManager(SchemaManager):
         if current_schema_info["total_count"] == 0:
             current_schema_path = self._get_schema_path(schema_name)
             current_schema_path.remove(force=True)
-            logging.warn(
+            logger.warning(
                 f"Removed schema collection {current_schema_path.path} from iRODS because there are no more files left"
             )
         # TODO: check for multiple drafts, published versions that may be there because of non robust handling
@@ -884,7 +860,6 @@ class iRODSSchemaManager(SchemaManager):
         return self.permission_manager.get_user_permissions_schema(
             irods_session=irods_session, schema=schema
         )
-
 
 
 # GROUP BASED PERMISSIONS MANAGER
@@ -949,7 +924,7 @@ def set_schema_manager_class(module: str, class_name: str):
 
 schema_managers = {}
 
-logging.info(
+logger.info(
     f"Schema permissions manager from config: {SCHEMA_PERMISSIONS_MANAGER_CLASS.__name__}"
 )
 
