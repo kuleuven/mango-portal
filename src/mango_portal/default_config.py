@@ -66,18 +66,24 @@ MANGO_ADMINS = [
     "rods"
 ]
 
-MANGO_MAIN_LANDING_ROUTE = {"module": "mango_portal.plugins.user_tantra.realm", "function": "index"}
+MANGO_MAIN_LANDING_ROUTE = {
+    "module": "mango_portal.plugins.user_tantra.realm",
+    "function": "index",
+}
+# schema manager
+
 MANGO_SCHEMA_PERMISSIONS_MANAGER_CLASS = {
     "module": "mango_portal.kernel.metadata_schema.base",
-    "class": "GroupBasedSchemaPermissions",
+    "class": "BaseSchemaPermissionsManager",
 }
 
 MANGO_SCHEMA_MANAGER_CLASS = {
     "module": "mango_portal.kernel.metadata_schema.base",
-    "class": "iRODSSchemaManager",
+    # "class": "iRODSSchemaManager",
+    "class": "FileSystemSchemaManager",
 }
 
-MANGO_POPULATE_SEARCH_REALM_SCHEMA_CACHE = os.environ.get("MANGO_POPULATE_SEARCH_REALM_SCHEMA_CACHE", False)
+MANGO_POPULATE_SEARCH_REALM_SCHEMA_CACHE = True
 
 MANGO_ERROR_MESSAGES = {
     "-370000": "You are not allowed to perform this action.",
